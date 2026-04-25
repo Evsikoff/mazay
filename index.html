@@ -355,6 +355,29 @@
       box-shadow: 0 0 18px rgba(255,215,0,.75), 0 5px 14px rgba(0,0,0,.38);
     }
 
+    /* ───── Solved overlay ───── */
+    #solved-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,.88);
+      backdrop-filter: blur(6px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    #solved-card {
+      background: #fff;
+      border: 3px solid #ffd700;
+      border-radius: 20px;
+      padding: 40px 52px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
+    }
+    #solved-card .solved-icon { font-size: 64px; margin-bottom: 14px; }
+    #solved-card h2 { font-size: 1.7rem; color: #1a4a20; margin-bottom: 10px; }
+    #solved-card p  { color: #555; font-size: 15px; line-height: 1.6; }
+
     /* ── Level 3 pile colours ── */
     #scene[data-level="3"] .pile-cap {
       background: linear-gradient(140deg, #b87e3a, #7a4a10);
@@ -375,6 +398,15 @@
   </style>
 </head>
 <body>
+
+<!-- Solved overlay (shown when rebus:init arrives with solved=true) -->
+<div id="solved-overlay">
+  <div id="solved-card">
+    <div class="solved-icon">🏆</div>
+    <h2>Ребус уже решён!</h2>
+    <p>Вы уже находили правильный ответ.<br>Отличная работа!</p>
+  </div>
+</div>
 
 <!-- Modal -->
 <div id="modal-overlay">
@@ -421,6 +453,63 @@
 </div>
 
 <script>
+  // ── iframe Integration ──────────────────────────────────
+  const IN_IFRAME = window.parent !== window;
+  let startedSent = false;
+
+  function sendToParent(msg) {
+    if (!IN_IFRAME) return;
+    window.parent.postMessage(msg, '*');
+  }
+
+  function markStarted() {
+    if (startedSent) return;
+    startedSent = true;
+    sendToParent({ type: 'rebus:started' });
+  }
+
+  function saveProgress() {
+    sendToParent({
+      type: 'rebus:progress',
+      data: { level, pos, visited: [...visited], letters, alive, kbPos },
+    });
+  }
+
+  function showSolvedScreen() {
+    alive = false;
+    render();
+    document.getElementById('solved-overlay').style.display = 'flex';
+  }
+
+  function restoreFromProgress(data) {
+    level   = data.level   ?? 1;
+    pos     = data.pos     ?? null;
+    visited = new Set(data.visited ?? []);
+    letters = data.letters ?? [];
+    alive   = data.alive   ?? true;
+    kbPos   = data.kbPos   ?? { r: 0, c: 1 };
+    document.getElementById('scene').dataset.level = level;
+    if (alive && letters.length) {
+      setStatus(`Собрано ${letters.length} ${pluralBukv(letters.length)}. Прыгайте дальше!`);
+    } else if (!alive) {
+      setStatus(`Заяц застрял. Собрано: ${letters.join('')}`, 'over');
+    }
+    render();
+  }
+
+  window.addEventListener('message', (e) => {
+    const msg = e.data || {};
+    if (msg.type !== 'rebus:init') return;
+    if (msg.solved) {
+      showSolvedScreen();
+    } else if (msg.progress) {
+      restoreFromProgress(msg.progress);
+    } else {
+      render();
+      openModal();
+    }
+  });
+
   // ── Levels ──────────────────────────────────────────────
   const LEVELS = {
     1: {
@@ -532,11 +621,13 @@
 
   function jump(r, c) {
     if (!canClick(r, c)) return;
+    markStarted();
     pos = {r, c};
     visited.add(key(r, c));
     letters.push(GRIDS[level][r][c]);
     render();
     checkEnd();
+    saveProgress();
   }
 
   function checkEnd() {
@@ -550,6 +641,7 @@
       } else {
         alive = false;
         setStatus('🏆 Все уровни пройдены! Молодец!', 'win');
+        sendToParent({ type: 'rebus:solved' });
       }
       return;
     }
@@ -573,6 +665,7 @@
     kbPos   = {r: savedPos.r, c: savedPos.c};
     document.getElementById('scene').dataset.level = level;
     render();
+    saveProgress();
     openModal(`🎉 Уровень ${level - 1} пройден! Начался уровень ${level}!`);
   }
 
@@ -680,19 +773,24 @@
   });
 
   function reset() {
-    level   = 1;
-    pos     = null;
-    visited = new Set();
-    letters = [];
-    alive   = true;
-    kbPos   = {r: 0, c: 1};
+    level       = 1;
+    pos         = null;
+    visited     = new Set();
+    letters     = [];
+    alive       = true;
+    kbPos       = {r: 0, c: 1};
+    startedSent = false;
     document.getElementById('scene').dataset.level = level;
     setStatus('Выберите сваю мышью или стрелками + Enter');
     render();
+    saveProgress();
   }
 
-  render();
-  openModal(); // показать задание при старте
+  if (!IN_IFRAME) {
+    render();
+    openModal(); // показать задание при старте (standalone-режим)
+  }
+  // В iframe-режиме ждём rebus:init от родителя
 </script>
 </body>
 </html>
