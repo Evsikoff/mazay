@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Заяц на сваях</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(160deg, #bde0f7 0%, #e8f4fd 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      color: #1a4a20;
+      margin-bottom: 18px;
+      text-shadow: 1px 2px 4px rgba(0,0,0,0.15);
+    }
+
+    /* ───── Scene wrapper ───── */
+    #scene {
+      width: 460px;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 14px 48px rgba(0,0,0,0.22);
+    }
+
+    /* ───── Banks ───── */
+    .bank {
+      background: linear-gradient(to bottom, #6fba42 0%, #4e9a28 55%, #8B6914 100%);
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .bank-label {
+      color: rgba(255,255,255,0.75);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    #rabbit-bank {
+      font-size: 38px;
+      position: absolute;
+      right: 28px;
+      top: 50%;
+      transform: translateY(-50%);
+      animation: idle 2.2s ease-in-out infinite;
+    }
+
+    @keyframes idle {
+      0%,100% { transform: translateY(-50%); }
+      50%      { transform: translateY(calc(-50% - 5px)); }
+    }
+
+    /* ───── River ───── */
+    .river {
+      background: linear-gradient(180deg, #2d8fce 0%, #1a72b0 55%, #155fa0 100%);
+      padding: 36px 30px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .wave {
+      position: absolute;
+      width: 200%;
+      height: 5px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 50%;
+      left: -50%;
+      animation: wave 5s linear infinite;
+    }
+    .wave:nth-child(2) { top: 35%; animation-delay: -1.6s; opacity: .7; }
+    .wave:nth-child(3) { top: 68%; animation-delay: -3.1s; opacity: .45; }
+
+    @keyframes wave {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(50%); }
+    }
+
+    /* ───── Grid ───── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: default;
+    }
+
+    /* Pile top */
+    .pile-cap {
+      width: 108px;
+      height: 68px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.55);
+      position: relative;
+      transition: transform .15s, box-shadow .15s;
+      background: linear-gradient(140deg, #d4904a, #905525);
+      box-shadow: 0 5px 14px rgba(0,0,0,0.38);
+      border: 3px solid #6b3a12;
+      user-select: none;
+    }
+
+    /* Pile body (stem) */
+    .pile-stem {
+      width: 22px;
+      height: 28px;
+      background: linear-gradient(90deg, #7a4820, #c8833a, #7a4820);
+      border-radius: 0 0 5px 5px;
+    }
+
+    /* ── States ── */
+    .cell.clickable .pile-cap {
+      cursor: pointer;
+      border-color: #ffd700;
+      box-shadow: 0 0 18px rgba(255,215,0,.75), 0 5px 14px rgba(0,0,0,.38);
+      animation: glow 1.3s ease-in-out infinite;
+    }
+    .cell.clickable .pile-cap:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 0 26px rgba(255,215,0,1), 0 10px 18px rgba(0,0,0,.38);
+    }
+
+    @keyframes glow {
+      0%,100% { box-shadow: 0 0 16px rgba(255,215,0,.65), 0 5px 14px rgba(0,0,0,.38); }
+      50%      { box-shadow: 0 0 26px rgba(255,215,0,1.0), 0 5px 14px rgba(0,0,0,.38); }
+    }
+
+    .cell.current .pile-cap {
+      background: linear-gradient(140deg, #eaa050, #b07030);
+      border-color: #ff7700;
+      box-shadow: 0 0 22px rgba(255,119,0,.85), 0 5px 14px rgba(0,0,0,.38);
+    }
+
+    .cell.visited .pile-cap {
+      background: linear-gradient(140deg, #7a8a9a, #4a5565);
+      border-color: #556;
+      opacity: .6;
+      box-shadow: 0 2px 7px rgba(0,0,0,.28);
+    }
+
+    .cell.kb-cursor .pile-cap {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.6), 0 5px 14px rgba(0,0,0,.38);
+    }
+
+    .rabbit-on-pile {
+      position: absolute;
+      top: -38px;
+      font-size: 32px;
+      pointer-events: none;
+      animation: land .45s ease-out;
+    }
+
+    @keyframes land {
+      0%   { transform: translateY(-22px) scale(.8); }
+      60%  { transform: translateY(5px) scale(1.06); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    /* ───── Info panel ───── */
+    #info {
+      width: 460px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-top: 16px;
+      box-shadow: 0 4px 18px rgba(0,0,0,.1);
+    }
+
+    #letters-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    #letters-label {
+      color: #999;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    #letters-display {
+      font-size: 30px;
+      font-weight: 800;
+      color: #1a4a20;
+      letter-spacing: 5px;
+      min-height: 38px;
+      word-break: break-all;
+      overflow-wrap: break-word;
+      line-height: 1.2;
+    }
+
+    #status {
+      color: #555;
+      font-size: 14px;
+      min-height: 20px;
+      margin-bottom: 12px;
+    }
+
+    #status.win  { color: #c45000; font-weight: 700; font-size: 16px; }
+    #status.over { color: #888; }
+
+    button {
+      padding: 8px 22px;
+      background: #1a4a20;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background .2s;
+    }
+    button:hover { background: #0f2e14; }
+
+    /* ───── Header row ───── */
+    #header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    #header h1 { margin-bottom: 0; }
+
+    #btn-task {
+      padding: 8px 18px;
+      background: #1560a0;
+      font-size: 14px;
+      border-radius: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #btn-task:hover { background: #0f4878; }
+
+    /* ───── Modal ───── */
+    #modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(3px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal-overlay.open { display: flex; }
+
+    #modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 32px 36px;
+      max-width: 420px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.3);
+      position: relative;
+      animation: modal-in .2s ease-out;
+    }
+    @keyframes modal-in {
+      from { transform: scale(.9); opacity: 0; }
+      to   { transform: scale(1);  opacity: 1; }
+    }
+
+    #modal-level {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #1560a0;
+      margin-bottom: 10px;
+    }
+    #modal-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #1a4a20;
+      margin-bottom: 12px;
+      line-height: 1.3;
+    }
+    #modal-body {
+      font-size: 15px;
+      color: #444;
+      line-height: 1.6;
+    }
+    #modal-close {
+      margin-top: 24px;
+      width: 100%;
+      padding: 10px;
+      font-size: 15px;
+    }
+    #modal-x {
+      position: absolute;
+      top: 14px; right: 18px;
+      background: none;
+      border: none;
+      font-size: 22px;
+      color: #aaa;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    #modal-x:hover { color: #555; background: none; }
+
+    #modal-congrats {
+      display: none;
+      background: #f0faf4;
+      border: 2px solid #4a9a60;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1a6a30;
+    }
+
+    /* ── Level 2 pile colours ── */
+    #scene[data-level="2"] .pile-cap {
+      background: linear-gradient(140deg, #5aabcc, #2a6a8a);
+      border-color: #1a4a6a;
+    }
+    #scene[data-level="2"] .pile-stem {
+      background: linear-gradient(90deg, #1a4a6a, #5aabcc, #1a4a6a);
+    }
+    #scene[data-level="2"] .cell.current .pile-cap {
+      background: linear-gradient(140deg, #70d0f0, #3a8ab0);
+      border-color: #00aadd;
+      box-shadow: 0 0 22px rgba(0,170,221,.85), 0 5px 14px rgba(0,0,0,.38);
+    }
+    #scene[data-level="2"] .cell.clickable .pile-cap {
+      border-color: #ffd700;
+      box-shadow: 0 0 18px rgba(255,215,0,.75), 0 5px 14px rgba(0,0,0,.38);
+    }
+
+    /* ── Level 3 pile colours ── */
+    #scene[data-level="3"] .pile-cap {
+      background: linear-gradient(140deg, #b87e3a, #7a4a10);
+      border-color: #5a3008;
+    }
+    #scene[data-level="3"] .pile-stem {
+      background: linear-gradient(90deg, #5a3008, #b87e3a, #5a3008);
+    }
+    #scene[data-level="3"] .cell.current .pile-cap {
+      background: linear-gradient(140deg, #e0a050, #a06020);
+      border-color: #ff9900;
+      box-shadow: 0 0 22px rgba(255,153,0,.85), 0 5px 14px rgba(0,0,0,.38);
+    }
+    #scene[data-level="3"] .cell.clickable .pile-cap {
+      border-color: #ffd700;
+      box-shadow: 0 0 18px rgba(255,215,0,.75), 0 5px 14px rgba(0,0,0,.38);
+    }
+  </style>
+</head>
+<body>
+
+<!-- Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <button id="modal-x" onclick="closeModal()">✕</button>
+    <div id="modal-congrats"></div>
+    <div id="modal-level"></div>
+    <div id="modal-title">Задание</div>
+    <div id="modal-body"></div>
+    <button id="modal-close" onclick="closeModal()">Понятно, поехали!</button>
+  </div>
+</div>
+
+<div id="header">
+  <h1>🌊 Заяц на сваях</h1>
+  <button id="btn-task" onclick="openModal()">📋 Задание</button>
+</div>
+
+<div id="scene" data-level="1">
+  <div class="bank" id="top-bank">
+    <span class="bank-label">Берег</span>
+    <span id="rabbit-bank">🐰</span>
+  </div>
+
+  <div class="river">
+    <div class="wave"></div>
+    <div class="wave"></div>
+    <div class="wave"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="bank" id="bot-bank">
+    <span class="bank-label">Берег</span>
+  </div>
+</div>
+
+<div id="info">
+  <div id="letters-row">
+    <span id="letters-label">Буквы:</span>
+    <span id="letters-display"></span>
+  </div>
+  <div id="status">Выберите сваю мышью или стрелками + Enter</div>
+  <button onclick="reset()">↺ Заново</button>
+</div>
+
+<script>
+  // ── Levels ──────────────────────────────────────────────
+  const LEVELS = {
+    1: {
+      label:  'Уровень 1',
+      title:  'Название стихотворения',
+      body:   'Собери на сваях название знаменитого стихотворения Некрасова.',
+    },
+    2: {
+      label:  'Уровень 2',
+      title:  'Первая строчка',
+      body:   'Собери на сваях первую строчку знаменитого стихотворения Некрасова.',
+    },
+    3: {
+      label:  'Уровень 3',
+      title:  'Вторая строчка',
+      body:   'Собери на сваях вторую строчку знаменитого стихотворения Некрасова. Заяц уже стоит на нужной свае — прыгай!',
+    },
+  };
+
+  let level = 1; // текущий уровень
+
+  function openModal(congrats = null) {
+    const data = LEVELS[level];
+    const congratsEl = document.getElementById('modal-congrats');
+    if (congrats) {
+      congratsEl.textContent = congrats;
+      congratsEl.style.display = 'block';
+    } else {
+      congratsEl.style.display = 'none';
+    }
+    document.getElementById('modal-level').textContent = data.label;
+    document.getElementById('modal-title').textContent = data.title;
+    document.getElementById('modal-body').textContent  = data.body;
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  // Закрыть по клику на фон
+  document.getElementById('modal-overlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  // Закрыть по Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  // ── Game data ────────────────────────────────────────────
+  const GRIDS = {
+    1: [
+      ['Ы',  'МА', 'А' ],
+      ['Ц',  'ЗА', 'ШК'],
+      ['Й',  'Й',  'ДУ'],
+      ['ЗА', 'И',  'ДЕ'],
+    ],
+    2: [
+      ['ПРО', 'ГА',  'ЙТ' ],
+      ['ЧИМ', 'ПРЫ', 'Е'  ],
+      ['СКО', 'ВАЛ', 'СА' ],
+      ['МАН', 'ДО',  'МИ' ],
+    ],
+    3: [
+      ['ГО',  'ЗА', 'ЛИ'],
+      ['ЧЕ',  'Й',  'НУ'],
+      ['НИ',  'ЦЫ', 'ЫГ'],
+      ['И',   'МО', 'ПР'],
+    ],
+  };
+
+  const WIN_WORDS = {
+    1: 'ДЕДУШКАМАЗАЙИЗАЙЦЫ',
+    2: 'ПРОЧИМСКОМАНДОВАЛПРЫГАЙТЕСАМИ',
+    3: 'ПРЫГНУЛИЗАЙЦЫМОИНИЧЕГО',
+  };
+
+  const ROWS = 4, COLS = 3;
+
+  // Fixed visual offsets [x, y] in px per cell — give the piles an irregular look.
+  // Game adjacency uses logical grid positions, so gameplay is unaffected.
+  const CELL_OFFSETS = [
+    [[-11,  8], [ 14, -13], [ -5,  7]],
+    [[ 10, -9], [-13,  6],  [  7, -7]],
+    [[ -8, 13], [ 11, -7],  [-14,  9]],
+    [[  9, -5], [-15, 10],  [  6, -13]],
+  ];
+
+  let pos      = null;   // {r,c} or null = on bank
+  let visited  = new Set();
+  let letters  = [];
+  let alive    = true;
+  let kbPos    = {r: 0, c: 1}; // keyboard cursor (used while rabbit is on bank)
+
+  const key = (r,c) => `${r},${c}`;
+
+  function adj(r, c) {
+    return [{r:r-1,c},{r:r+1,c},{r,c:c-1},{r,c:c+1}]
+      .filter(p => p.r >= 0 && p.r < ROWS && p.c >= 0 && p.c < COLS);
+  }
+
+  function canClick(r, c) {
+    if (!alive) return false;
+    if (visited.has(key(r,c))) return false;
+    if (pos === null) return true;                          // first jump — anywhere
+    return adj(pos.r, pos.c).some(p => p.r===r && p.c===c);
+  }
+
+  function jump(r, c) {
+    if (!canClick(r, c)) return;
+    pos = {r, c};
+    visited.add(key(r, c));
+    letters.push(GRIDS[level][r][c]);
+    render();
+    checkEnd();
+  }
+
+  function checkEnd() {
+    const word = letters.join('');
+
+    // Victory?
+    if (word === WIN_WORDS[level]) {
+      if (level < Object.keys(GRIDS).length) {
+        setStatus(`🎉 Уровень ${level} пройден!`, 'win');
+        setTimeout(() => transitionToNextLevel(), 600);
+      } else {
+        alive = false;
+        setStatus('🏆 Все уровни пройдены! Молодец!', 'win');
+      }
+      return;
+    }
+
+    // Stuck?
+    const stuck = !adj(pos.r, pos.c).some(p => !visited.has(key(p.r, p.c)));
+    if (stuck) {
+      alive = false;
+      setStatus(`Заяц застрял. Собрано: ${word}`, 'over');
+    } else {
+      setStatus(`Собрано ${letters.length} ${pluralBukv(letters.length)}. Прыгайте дальше!`);
+    }
+  }
+
+  function transitionToNextLevel() {
+    const savedPos = {r: pos.r, c: pos.c};
+    level++;
+    visited = new Set([key(savedPos.r, savedPos.c)]);
+    letters = [GRIDS[level][savedPos.r][savedPos.c]];
+    alive   = true;
+    kbPos   = {r: savedPos.r, c: savedPos.c};
+    document.getElementById('scene').dataset.level = level;
+    render();
+    openModal(`🎉 Уровень ${level - 1} пройден! Начался уровень ${level}!`);
+  }
+
+  function pluralBukv(n) {
+    if (n % 10 === 1 && n % 100 !== 11) return 'буква';
+    if ([2,3,4].includes(n%10) && ![12,13,14].includes(n%100)) return 'буквы';
+    return 'букв';
+  }
+
+  function setStatus(text, cls) {
+    const el = document.getElementById('status');
+    el.textContent = text;
+    el.className = cls || '';
+  }
+
+  function render() {
+    document.getElementById('rabbit-bank').style.display = pos === null ? '' : 'none';
+    document.getElementById('letters-display').textContent =
+      letters.length ? letters.join('') : '—';
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        const [ox, oy] = CELL_OFFSETS[r][c];
+        cell.style.transform = `translate(${ox}px, ${oy}px)`;
+
+        const isCur  = pos && pos.r===r && pos.c===c;
+        const isVis  = visited.has(key(r,c)) && !isCur;
+        const click  = canClick(r, c);
+
+        if (isCur)  cell.classList.add('current');
+        else if (isVis) cell.classList.add('visited');
+        if (click)  cell.classList.add('clickable');
+
+        // Cap
+        const cap = document.createElement('div');
+        cap.className = 'pile-cap';
+
+        if (isCur) {
+          const rab = document.createElement('span');
+          rab.className = 'rabbit-on-pile';
+          rab.textContent = '🐰';
+          cap.appendChild(rab);
+        }
+
+        cap.appendChild(document.createTextNode(GRIDS[level][r][c]));
+
+        // Stem
+        const stem = document.createElement('div');
+        stem.className = 'pile-stem';
+
+        cell.appendChild(cap);
+        cell.appendChild(stem);
+
+        if (click) cell.addEventListener('click', () => jump(r, c));
+
+        // Keyboard cursor highlight (only while rabbit is on bank)
+        if (pos === null && r === kbPos.r && c === kbPos.c) {
+          cell.classList.add('kb-cursor');
+        }
+
+        grid.appendChild(cell);
+      }
+    }
+  }
+
+  const ARROW = {
+    ArrowUp:    {dr: -1, dc:  0},
+    ArrowDown:  {dr:  1, dc:  0},
+    ArrowLeft:  {dr:  0, dc: -1},
+    ArrowRight: {dr:  0, dc:  1},
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (!alive && e.key !== 'r' && e.key !== 'R') return;
+
+    if (e.key === 'r' || e.key === 'R') { reset(); return; }
+
+    const dir = ARROW[e.key];
+    if (!dir) return;
+    e.preventDefault();
+
+    if (pos === null) {
+      // Move keyboard cursor; Enter/Space handled separately
+      const nr = Math.max(0, Math.min(ROWS - 1, kbPos.r + dir.dr));
+      const nc = Math.max(0, Math.min(COLS - 1, kbPos.c + dir.dc));
+      kbPos = {r: nr, c: nc};
+      render();
+    } else {
+      // Move rabbit in arrow direction
+      jump(pos.r + dir.dr, pos.c + dir.dc);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!alive) return;
+    if ((e.key === 'Enter' || e.key === ' ') && pos === null) {
+      e.preventDefault();
+      jump(kbPos.r, kbPos.c);
+    }
+  });
+
+  function reset() {
+    level   = 1;
+    pos     = null;
+    visited = new Set();
+    letters = [];
+    alive   = true;
+    kbPos   = {r: 0, c: 1};
+    document.getElementById('scene').dataset.level = level;
+    setStatus('Выберите сваю мышью или стрелками + Enter');
+    render();
+  }
+
+  render();
+  openModal(); // показать задание при старте
+</script>
+</body>
+</html>
